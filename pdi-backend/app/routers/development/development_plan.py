@@ -14,6 +14,8 @@ from app.schemas.development.development_plan import (
     DevelopmentPlanResponse,
     DevelopmentPlanStatusUpdate,
     DevelopmentPlanStatusUpdateResponse,
+    DevelopmentPlanUpdate,
+    DevelopmentPlanUpdateResponse,
 )
 
 router = APIRouter(prefix="/development_plan", tags=["development_plan"])
@@ -110,13 +112,13 @@ def list_development_user(
     db: Session = Depends(get_db),
     user_logged: dict = Depends(security.get_logged_in_user)
 ):
-    roles_permitted = ["Recursos Humanos"]
+    # roles_permitted = ["Recursos Humanos"]
     
-    if user_logged["role"] not in roles_permitted:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acesso negado. Apenas membros do RH podem listar todos os planos de desenvolvimento"
-        )
+    # if user_logged["role"] not in roles_permitted:
+    #     raise HTTPException(
+    #         status_code=status.HTTP_403_FORBIDDEN,
+    #         detail="Acesso negado. Apenas membros do RH podem listar todos os planos de desenvolvimento"
+    #     )
     
     existing_development = db.query(Development).filter(Development.id == development_id).first()
     
@@ -138,6 +140,70 @@ def list_development_user(
     
     return records
 
+@router.patch(
+    "/update/{plan_id}",
+    response_model=DevelopmentPlanUpdateResponse,
+    summary="Atualiza uma ação específica do plano de desenvolvimento."
+)
+def update_development_plan(
+    plan_id: int,
+    plan_update: DevelopmentPlanUpdate,
+    db: Session = Depends(get_db),
+    user_logged: dict = Depends(security.get_logged_in_user)
+):
+    roles_permitted = ["Recursos Humanos"]
+    
+    if user_logged["role"] not in roles_permitted:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso negado. Apenas membros do RH podem atualizar planos de desenvolvimento."
+        )
+
+    existing_plan = db.query(DevelopmentPlan).filter(DevelopmentPlan.id == plan_id).first()
+    if not existing_plan:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Plano de ação não encontrado."
+        )
+
+    development = db.query(Development).filter(Development.id == existing_plan.development_id).first()
+    if not development:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Desenvolvimento associado não encontrado."
+        )
+
+    dev_user = db.query(User).filter(User.id == development.user_id).first()
+    if user_logged.get("enterprise_id") and dev_user and dev_user.enterprise_id != user_logged["enterprise_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso negado. Este plano de desenvolvimento pertence a outra empresa."
+        )
+        
+    if existing_plan.status == PlanStatusEnum.COMPLETE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Não é possível atualizar uma ação que já foi concluída."
+        )
+
+    existing_plan.action = plan_update.action 
+    
+    try: 
+        db.add(existing_plan)
+        db.commit()
+        db.refresh(existing_plan)
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Erro interno ao atualizar plano de desenvolvimento {str(e)}."
+            )
+            
+    return DevelopmentPlanUpdateResponse(
+        message="Plano de desenvolvimento atualizado com sucesso!",
+        action=existing_plan.action,
+    )
+         
 
 @router.patch(
     "/{plan_id}/status",

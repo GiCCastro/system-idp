@@ -13,7 +13,7 @@
     </p>
   </div>
 
-  @if (authService.isHr() || authService.isManager()) {
+  @if (authService.isHr()) {
   <button type="button" class="btn btn-primary" (click)="showCreatePanel.set(true)">
     + Abrir Ciclo de Avaliação
   </button>
@@ -27,7 +27,8 @@
       <div>
         <div class="panel-title">Abertura de Avaliação de Desempenho</div>
         <div class="panel-subtitle">
-          Para sistematizar perguntas do ciclo, o colaborador deve possuir autoavaliação e avaliação do gestor no mesmo ciclo.
+          Para sistematizar perguntas do ciclo, o colaborador deve possuir autoavaliação e avaliação do gestor no mesmo
+          ciclo.
         </div>
       </div>
       <button type="button" class="btn-close-modal" (click)="showCreatePanel.set(false)" title="Fechar (Esc)">
@@ -38,8 +39,8 @@
       <form (ngSubmit)="createEvaluation()" class="eval-create-grid">
         <div class="form-group">
           <label class="form-label">Colaborador Avaliado *</label>
-          <select class="form-control" name="evalUserId" [(ngModel)]="createForm.user_id"
-            (ngModelChange)="onUserSelected($event)" required>
+          <select class="form-control" name="evalUserId" [(ngModel)]="createForm.user_id" required>
+            <!-- (ngModelChange)="onUserSelected($event)" -->
             <option [ngValue]="0" disabled>Selecione o colaborador...</option>
             @for (u of knownUsers(); track u.id) {
             <option [ngValue]="u.id">
@@ -83,8 +84,13 @@
           <select class="form-control" name="targetPos" [(ngModel)]="createForm.target_position_id">
             <option [ngValue]="null">Cargo atual do colaborador</option>
             @for (p of positions(); track p.id) {
-            <option [ngValue]="p.id">{{ p.name }}</option>
+            @for (tp of getTargetPosition(); track tp.id){
+            @if (p.id != tp.id){
+            <option [ngValue]="p.id" selected>{{ p.name }}</option>
             }
+            }
+            }
+
           </select>
         </div>
 
@@ -144,7 +150,7 @@
       </div>
       @if (authService.isHr() && showingAllHr()) {
       <div class="pagination-controls">
-        <button type="button" class="btn btn-secondary btn-sm" [disabled]="page() <= 1 || apiClient.isLoading()"
+        <button type="button" class="btn btn-secondary btn-sm" [disabled]="1 >= page() || apiClient.isLoading()"
           (click)="loadAllHrEvaluations(page() - 1)">
           ←
         </button>
@@ -168,12 +174,8 @@
           <thead>
             <tr>
               <th>
-                <button
-                  type="button"
-                  class="th-sort-btn"
-                  (click)="toggleSortOrder()"
-                  [title]="sortOrder() === 'desc' ? 'Ordenado do mais recente para o mais antigo (DESC). Clique para inverter (ASC).' : 'Ordenado do mais antigo para o mais recente (ASC). Clique para inverter (DESC).'"
-                >
+                <button type="button" class="th-sort-btn" (click)="toggleSortOrder()"
+                  [title]="sortOrder() === 'desc' ? 'Ordenado do mais recente para o mais antigo (DESC). Clique para inverter (ASC).' : 'Ordenado do mais antigo para o mais recente (ASC). Clique para inverter (DESC).'">
                   <span>Ciclo</span>
                   <span class="sort-arrow mono-num">{{ sortOrder() === 'desc' ? '↓ DESC' : '↑ ASC' }}</span>
                 </button>
@@ -203,11 +205,7 @@
               </td>
               <td>{{ ev.target_position?.name || 'Cargo Atual' }}</td>
               <td>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  (click)="selectEvaluation(ev, 'questionnaire')"
-                >
+                <button type="button" class="btn btn-primary btn-sm" (click)="selectEvaluation(ev, 'questionnaire')">
                   {{ canAnswerEvaluation(ev) ? 'Responder Avaliação' : 'Abrir Avaliação' }}
                 </button>
               </td>
@@ -296,7 +294,7 @@
         @if (authService.isHr()) {
         <p class="mt-8">
           <strong>Você pode gerar as questões automaticamente pela IA (requer autoavaliação e avaliação do gestor no
-          ciclo)</strong> ou vincular uma questão manualmente no seletor acima.
+            ciclo)</strong> ou vincular uma questão manualmente no seletor acima.
         </p>
         <div class="mt-12">
           <button type="button" class="btn btn-ai" [disabled]="apiClient.isLoading()"
@@ -308,16 +306,53 @@
       </div>
       } @else {
       <form (ngSubmit)="submitEvaluationAnswers()">
+        @if (authService.isHr() && !isCycleLocked()) {
+        <div class="alert alert-info">
+          <span>
+            Você pode ajustar o enunciado antes de registrar respostas. Se a pergunta já tiver respostas em outros
+            ciclos,
+            será criada uma nova versão e este ciclo manterá a pergunta originalmente vinculada.
+          </span>
+        </div>
+        }
         <div class="questions-list">
           @for (eq of evaluationQuestions(); track eq.question.id; let idx = $index) {
           <div class="question-card">
             <div class="question-header">
-              <span class="q-index mono-num">QUESTÃO {{ idx + 1 }} (ID #{{ eq.question.id }})</span>
-              <span class="badge badge-neutral">
-                {{ getCompetenceName(eq.question.competence_id) }}
-              </span>
+              <div class="question-title">
+                <span class="q-index mono-num">QUESTÃO {{ idx + 1 }}</span>
+                <span class="badge badge-neutral">
+                  {{ getCompetenceName(eq.question.competence_id) }}
+                </span>
+              </div>
+              @if (authService.isHr() && !isCycleLocked()) {
+              @if (evaluationQuestionEditId() === eq.question.id) {
+              <div class="question-edit-actions">
+                <button type="button" class="btn btn-primary btn-sm" [disabled]="apiClient.isLoading()"
+                  (click)="saveEvaluationQuestionEdit(eq)">
+                  Salvar questão
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" [disabled]="apiClient.isLoading()"
+                  (click)="cancelEvaluationQuestionEdit()">
+                  Cancelar
+                </button>
+              </div>
+              }
+
+              @else {
+              <button type="button" class="btn btn-secondary btn-sm" (click)="startEvaluationQuestionEdit(eq)">
+                <i class="fa-solid fa-pen-to-square"></i>
+                Editar questão
+              </button>
+              }
+              }
             </div>
+            @if (evaluationQuestionEditId() === eq.question.id) {
+            <textarea class="form-control question-edit-field" [name]="'editEvaluationQuestion_' + eq.question.id"
+              [(ngModel)]="evaluationQuestionEditText" aria-label="Editar enunciado da questão" required></textarea>
+            } @else {
             <p class="question-text">{{ eq.question.question_text }}</p>
+            }
 
             @if (canAnswerEvaluation(activeEval)) {
             <div class="answer-controls">
@@ -352,6 +387,7 @@
           <span class="bar-note">
             Avaliador designado: <strong>{{ activeEval.evaluator.name }}</strong>
           </span>
+          @if (!isCycleLocked()) {
           <div class="modal-footer-actions">
             <button type="button" class="btn btn-secondary" (click)="selectedEvaluation.set(null)">
               Cancelar
@@ -360,6 +396,12 @@
               {{ apiClient.isLoading() ? 'Enviando Respostas...' : 'Registrar Respostas Definitivas' }}
             </button>
           </div>
+          } @else {
+          <span class="bar-note">
+            <strong>Questionário fechado:</strong> este ciclo já possui respostas registradas ou PDI gerado, portanto
+            está fechado para alterações.
+          </span>
+          }
         </div>
         } @else {
         <div class="alert alert-info mt-12">

@@ -22,6 +22,14 @@ class UserCreate(BaseModel):
             return re.sub(r"\D", "", value)
         return value
     
+class UserUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    role_id: Optional[int] = None
+    manager_id: Optional[int] = None
+    position_id: Optional[int] = None
+    
+    
 class UserResponse(BaseModel):
     id: int
     cpf: str
@@ -79,6 +87,14 @@ class UserDetailResponse(BaseModel):
 class UserCreateResponse(BaseModel):
     message: str
     user: UserResponse
+    
+class UserUpdateResponse(BaseModel):
+    message: str
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    role_id: Optional[int] = None
+    manager_id: Optional[int] = None
+    position_id: Optional[int] = None
 
 class UserLogin(BaseModel):
     email: Optional[EmailStr] = None

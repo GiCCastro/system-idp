@@ -96,6 +96,63 @@
   font-size: 13px;
 }
 
+.progress-panel {
+  .panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+}
+
+.overall-progress,
+.development-progress-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.overall-progress {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.development-progress-list {
+  display: grid;
+  gap: 18px;
+}
+
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+
+  strong {
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+
+  span {
+    color: var(--text-secondary);
+    font-size: 12px;
+    text-align: right;
+  }
+}
+
+.progress-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--bg-surface-alt);
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--brand-primary);
+  transition: width 0.3s ease-in-out;
+}
+
 .workflow-steps {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -105,6 +162,18 @@
 @media (max-width: 1024px) {
   .workflow-steps {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .progress-label {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+
+    span {
+      text-align: left;
+    }
   }
 }
 

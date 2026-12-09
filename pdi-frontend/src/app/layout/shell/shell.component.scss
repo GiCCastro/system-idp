@@ -221,7 +221,9 @@
 }
 
 .topbar {
+  position: fixed;
   height: 54px;
+  width: calc(100% - 280px);
   background-color: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
   padding: 0 28px;
@@ -261,4 +263,5 @@
   max-width: 1380px;
   width: 100%;
   margin: 0 auto;
+  margin-top: 54px;
 }

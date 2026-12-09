@@ -13,7 +13,6 @@
     </div>
 
     <nav class="sidebar-nav">
-      <div class="nav-section-title">MÓDULOS DO SISTEMA</div>
       @for (item of visibleNavItems(); track item.route) {
         <a [routerLink]="item.route" routerLinkActive="active" class="nav-link">
           <span class="nav-icon mono-num">

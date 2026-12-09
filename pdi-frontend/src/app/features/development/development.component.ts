@@ -45,6 +45,9 @@ export class DevelopmentComponent implements OnInit {
   readonly developments = signal<DevelopmentDetailResponse[]>([]);
   readonly selectedDevelopment = signal<DevelopmentDetailResponse | null>(null);
   readonly plans = signal<DevelopmentPlanDetailResponse[]>([]);
+  readonly editingPlan = signal<DevelopmentPlanDetailResponse | null>(null);
+  readonly savingPlanEdit = signal(false);
+  editingAction = '';
 
   readonly showAiGeneratorModal = signal(false);
 
@@ -67,6 +70,7 @@ export class DevelopmentComponent implements OnInit {
       if (evalRes.items.length > 0 && !this.selectedEvaluationIdForAi) {
         this.selectedEvaluationIdForAi = evalRes.items[0].id;
       }
+
     }
 
     this.route.queryParams.subscribe((params) => {
@@ -81,17 +85,7 @@ export class DevelopmentComponent implements OnInit {
       } else {
         const userIdToLookup = qUserId ?? this.authService.currentUser()?.id ?? 0;
         this.targetUserId = userIdToLookup;
-        const cached = this.developmentService.getCachedSnapshot(userIdToLookup);
-        if (cached) {
-          this.developments.set(cached.developments);
-          if (qDevId) {
-            const matchedDev = cached.developments.find((d) => d.id === qDevId) ?? null;
-            if (matchedDev) {
-              this.selectedDevelopment.set(matchedDev);
-              this.plans.set(cached.plansByDevId[matchedDev.id] ?? []);
-            }
-          }
-        }
+        void this.loadUserDevelopments(qDevId);
       }
     });
   }
@@ -139,12 +133,8 @@ export class DevelopmentComponent implements OnInit {
   async loadUserDevelopments(autoSelectDevId: number | null = null): Promise<void> {
     if (!this.targetUserId) return;
 
-    if (!this.authService.isHr()) {
-      const snap = this.developmentService.getCachedSnapshot(this.targetUserId);
-      if (snap) this.developments.set(snap.developments);
-      return;
-    }
-
+    this.selectedDevelopment.set(null);
+    this.plans.set([]);
     try {
       const devs = await this.developmentService.listByUser(Number(this.targetUserId));
       this.developments.set(devs);
@@ -158,21 +148,19 @@ export class DevelopmentComponent implements OnInit {
       this.developments.set([]);
       this.selectedDevelopment.set(null);
       this.plans.set([]);
+      this.feedback.showError('Não foi possível carregar os desenvolvimentos. Tente novamente.');
     }
   }
 
   async selectDevelopment(dev: DevelopmentDetailResponse): Promise<void> {
+    this.cancelPlanEdit();
     this.selectedDevelopment.set(dev);
-    if (this.authService.isHr()) {
-      try {
-        const items = await this.developmentPlanService.listByDevelopment(dev.id);
-        this.plans.set(items);
-      } catch {
-        this.plans.set([]);
-      }
-    } else {
-      const snap = this.developmentService.getCachedSnapshot(dev.user.id);
-      this.plans.set(snap?.plansByDevId[dev.id] ?? []);
+    try {
+      const items = await this.developmentPlanService.listByDevelopment(dev.id);
+      this.plans.set(items);
+    } catch {
+      this.plans.set([]);
+      this.feedback.showError('Não foi possível carregar as ações do desenvolvimento. Tente novamente.');
     }
   }
 
@@ -194,6 +182,82 @@ export class DevelopmentComponent implements OnInit {
       this.developments.update((list) =>
         list.map((d) => (d.id === updatedDev.id ? updatedDev : d))
       );
+    }
+  }
+
+  startPlanEdit(plan: DevelopmentPlanDetailResponse): void {
+    if (!this.authService.isHr() || plan.status === 'COMPLETE' || this.savingPlanEdit()) return;
+    this.editingPlan.set(plan);
+    this.editingAction = plan.action;
+  }
+
+  cancelPlanEdit(): void {
+    if (this.savingPlanEdit()) return;
+    this.editingPlan.set(null);
+    this.editingAction = '';
+  }
+
+  hasPlanActionChanged(plan: DevelopmentPlanDetailResponse): boolean {
+    return (
+      this.editingPlan()?.id === plan.id &&
+      this.editingAction.trim().length > 0 &&
+      this.editingAction.trim() !== plan.action.trim()
+    );
+  }
+
+  async savePlanEdit(): Promise<void> {
+    const plan = this.editingPlan();
+    if (!plan || !this.authService.isHr()) return;
+    if (plan.status === 'COMPLETE') {
+      this.feedback.showWarning('Não é possível editar uma ação concluída.');
+      this.cancelPlanEdit();
+      return;
+    }
+
+    const action = this.editingAction.trim();
+    if (!action) {
+      this.feedback.showWarning('A ação é obrigatória e não pode conter apenas espaços.');
+      return;
+    }
+    if (action === plan.action.trim()) return;
+
+    this.savingPlanEdit.set(true);
+    try {
+      const response = await this.developmentPlanService.updateAction(plan.id, action);
+      this.plans.update((items) =>
+        items.map((item) =>
+          item.id === plan.id ? { ...item, action: response.action } : item
+        )
+      );
+      this.editingPlan.set(null);
+      this.editingAction = '';
+      this.feedback.showSuccess(response.message || 'Ação atualizada com sucesso.');
+    } catch (error: unknown) {
+      const status =
+        typeof error === 'object' &&
+        error !== null &&
+        'status' in error &&
+        typeof error.status === 'number'
+          ? error.status
+          : 0;
+      const detail =
+        typeof error === 'object' && error !== null && 'message' in error &&
+        typeof error.message === 'string'
+          ? error.message
+          : typeof error === 'object' && error !== null && 'detail' in error &&
+            typeof error.detail === 'string'
+            ? error.detail
+            : '';
+      const friendlyMessages: Record<number, string> = {
+        400: 'A ação é inválida ou o plano já foi concluído.',
+        403: 'Você não tem autorização para editar este plano.',
+        404: 'O plano de desenvolvimento não foi encontrado.',
+        500: 'O servidor encontrou uma falha ao atualizar o plano.'
+      };
+      const message = friendlyMessages[status] ?? 'Não foi possível atualizar a ação.';
+      this.feedback.showError(detail ? `${message} ${detail}` : message);
+    } finally {
+      this.savingPlanEdit.set(false);
     }
   }
 

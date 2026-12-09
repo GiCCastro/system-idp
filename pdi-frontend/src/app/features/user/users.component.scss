@@ -60,7 +60,7 @@
 
 .modal-header {
   flex-shrink: 0;
-  align-items: flex-start;
+  align-items:center;
   padding: 16px 22px;
   background-color: var(--bg-surface-alt);
   border-bottom: 1px solid var(--border-subtle);
@@ -208,4 +208,16 @@
 .row-actions {
   display: flex;
   gap: 6px;
+}
+
+.vertical-line {
+  width: 1.5px;
+  height: 32px;
+  background-color: var(--border-subtle);
+  margin: 0 8px;
+}
+
+.fa-solid  {
+  font-size: 12px;
+  color: var(--text-primary);
 }

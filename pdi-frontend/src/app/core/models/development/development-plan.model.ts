@@ -31,6 +31,11 @@ export interface DevelopmentPlanCreateResponse {
   development_plan: DevelopmentPlanResponse;
 }
 
+export interface DevelopmentPlanUpdateResponse {
+  message: string;
+  action: string;
+}
+
 export interface DevelopmentPlanStatusUpdate {
   status: PlanStatus;
 }

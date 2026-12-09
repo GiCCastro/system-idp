@@ -49,13 +49,18 @@ def create_evaluation_answer(
     
     for item in evaluation_answer.answers:
         
-        existing_question = db.query(FormQuestion).filter(
-            FormQuestion.id == item.question_id).first()
+        existing_question = db.query(FormQuestion).join(
+            EvaluationQuestion,
+            EvaluationQuestion.question_id == FormQuestion.id
+        ).filter(
+            FormQuestion.id == item.question_id,
+            EvaluationQuestion.evaluation_id == evaluation_answer.evaluation_id
+        ).first()
         
         if not existing_question:
             raise HTTPException(
                 status_code = status.HTTP_400_BAD_REQUEST,
-                detail = f"A questão com ID {item.question_id} não existe no sistema."
+                detail = f"A questão com ID {item.question_id} não está vinculada a esta avaliação."
             ) 
             
             

@@ -45,6 +45,23 @@ export interface UserDetailResponse {
   manager?: UserSimpleResponse | null;
 }
 
+export interface UserUpdate {
+  name?: string | null;
+  email?: string | null;
+  role_id?: number | null;
+  manager_id?: number | null;
+  position_id?: number | null;
+}
+
+export interface UserUpdateResponse {
+  message: string;
+  name: string;
+  email: string;
+  role_id: number;
+  manager_id?: number | null;
+  position_id: number;
+}
+
 export interface UserCreateResponse {
   message: string;
   user: UserResponse;

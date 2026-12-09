@@ -51,7 +51,7 @@
 
 .tab-layout {
   display: grid;
-  grid-template-columns: 360px 1fr;
+  grid-template-columns: 400px 1fr;
   gap: 20px;
   align-items: start;
 
@@ -111,6 +111,14 @@
   gap: 8px;
 }
 
+.pagination-controls-questions{
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 200px;
+  justify-content: center;
+}
+
 .cargo-merged-cell {
   vertical-align: top;
   background-color: var(--bg-surface);
@@ -139,3 +147,26 @@
   text-align: center;
   color: var(--text-secondary);
 }
+
+.question-edit-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.fa-solid  {
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.header-info-row{
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+
+  small {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-left: 6px;
+  }
+}
+

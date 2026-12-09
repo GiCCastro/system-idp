@@ -1,10 +1,15 @@
 <div class="page-header">
   <div>
     <span class="page-eyebrow">CENTRAL DE OPERAÇÕES • {{ authService.userRole() | uppercase }}</span>
-    <h1>Painel Operacional de Gestão de PDI</h1>
-    <p class="page-desc">
-      Acompanhamento de indicadores corporativos, ciclos de avaliação ativos e atalhos para os módulos do sistema.
-    </p>
+    @if (authService.isCollaborator()) {
+      <h1>Meu desenvolvimento</h1>
+      <p class="page-desc">Acompanhe seu progresso nas ações do Plano de Desenvolvimento Individual.</p>
+    } @else {
+      <h1>Painel Operacional de Gestão de PDI</h1>
+      <p class="page-desc">
+        Acompanhamento de indicadores corporativos, ciclos de avaliação ativos e atalhos para os módulos do sistema.
+      </p>
+    }
   </div>
   <div class="header-actions">
     <a routerLink="/avaliacoes" class="btn btn-primary">Acessar Avaliações</a>
@@ -13,7 +18,8 @@
 </div>
 
 <!-- Indicadores da Empresa -->
-<section class="metrics-grid">
+@if (!authService.isCollaborator()) {
+  <section class="metrics-grid">
   @if (authService.isHr()) {
     <a routerLink="/colaboradores" class="metric-card panel">
       <span class="metric-label">COLABORADORES NA EMPRESA</span>
@@ -48,6 +54,72 @@
       <span class="metric-legend">Ver banco de questões →</span>
     </a>
   }
+  </section>
+}
+
+<section class="panel mb-section progress-panel">
+  <div class="panel-header">
+    <div>
+      <div class="panel-title">Meu progresso de desenvolvimento</div>
+      <div class="panel-subtitle">Acompanhe as ações concluídas em cada plano</div>
+    </div>
+    <a routerLink="/pdi" [queryParams]="{ userId: authService.currentUser()?.id }" class="btn btn-outline-brand btn-sm">Ver meu PDI</a>
+  </div>
+  <div class="panel-body">
+    @if (progressLoading()) {
+      <div class="empty-box">Carregando seu progresso...</div>
+    } @else if (collaboratorProgress().length === 0) {
+      <div class="empty-box">
+        Ainda não há um PDI disponível para acompanhar. Quando um plano for criado, seu progresso aparecerá aqui.
+      </div>
+    } @else {
+      @if (totalProgressActions() > 0) {
+        <div class="overall-progress">
+          <div class="progress-label">
+            <strong>Progresso geral</strong>
+            <span>{{ completedProgressActions() }} de {{ totalProgressActions() }} ações concluídas</span>
+          </div>
+          <div
+            class="progress-track"
+            role="progressbar"
+            [attr.aria-valuenow]="overallProgress()"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Progresso geral das ações do PDI"
+          >
+            <div class="progress-fill" [style.width.%]="overallProgress()"></div>
+          </div>
+        </div>
+      }
+
+      <div class="development-progress-list">
+        @for (item of collaboratorProgress(); track item.development.id) {
+          <article class="development-progress-card">
+            <div class="progress-label">
+              <strong>{{ item.development.title }}</strong>
+              @if (item.totalActions > 0) {
+                <span>{{ item.percentage }}% • {{ item.completedActions }} de {{ item.totalActions }} ações</span>
+              } @else {
+                <span>Ações ainda não cadastradas</span>
+              }
+            </div>
+            @if (item.totalActions > 0) {
+              <div
+                class="progress-track"
+                role="progressbar"
+                [attr.aria-valuenow]="item.percentage"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-label]="'Progresso do plano ' + item.development.title"
+              >
+                <div class="progress-fill" [style.width.%]="item.percentage"></div>
+              </div>
+            }
+          </article>
+        }
+      </div>
+    }
+  </div>
 </section>
 
 <!-- Ciclos de Avaliação Recentes / Ativos -->
@@ -126,6 +198,7 @@
 }
 
 <!-- Roteiro Operacional do Ciclo de PDI -->
+@if (!authService.isCollaborator()) {
 <section class="panel">
   <div class="panel-header">
     <div>
@@ -158,3 +231,4 @@
     </div>
   </div>
 </section>
+}

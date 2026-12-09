@@ -58,17 +58,11 @@
   color: var(--text-muted);
 }
 
-.inline-selector {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
 
-  select {
-    flex: 1;
-    min-width: 240px;
+  .form-control {
+    width: 340px;
   }
-}
+
 
 /* Modal Corporativo (Backdrop + Janela Centralizada com Scroll Interno) */
 .modal-backdrop {
@@ -255,9 +249,6 @@
   gap: 12px;
 }
 
-.panel-header{
-  
-}
 
 @media (max-width: 900px) {
   .methodology-grid {
@@ -296,6 +287,22 @@
   font-size: 13px;
   line-height: 1.55;
   white-space: pre-line;
+}
+
+.plan-edit-form {
+  margin-top: 16px;
+
+  .form-control {
+    width: 100%;
+    min-height: 140px;
+    resize: vertical;
+  }
+}
+
+.plan-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .empty-state {

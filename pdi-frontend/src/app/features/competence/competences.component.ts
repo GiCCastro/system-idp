@@ -8,6 +8,7 @@ import { FormQuestionDetailResponse } from '../../core/models/evaluation/form-qu
 import { ApiClientService } from '../../core/services/api-client.service';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { CompetenceService } from '../../core/services/competence/competence.service';
+import { FeedbackService } from '../../core/services/feedback.service';
 import { PositionCompetenceService } from '../../core/services/competence/position-competence.service';
 import { PositionService } from '../../core/services/competence/position.service';
 import { FormQuestionService } from '../../core/services/evaluation/form-question.service';
@@ -26,6 +27,7 @@ export class CompetencesComponent implements OnInit {
   private readonly competenceService = inject(CompetenceService);
   private readonly positionCompetenceService = inject(PositionCompetenceService);
   private readonly formQuestionService = inject(FormQuestionService);
+  private readonly feedback = inject(FeedbackService);
 
   readonly activeTab = signal<'matrix' | 'positions' | 'competences' | 'questions'>('matrix');
 
@@ -62,6 +64,8 @@ export class CompetencesComponent implements OnInit {
   competenceForm = { name: '', description: '' };
   relationForm = { position_id: 0, competence_id: 0, expected_level: 3 };
   questionForm = { competence_id: 0, question_text: '' };
+  editingQuestionId: number | null = null;
+  editingQuestionText = '';
 
   readonly groupedMatrix = computed(() => {
     const groups = new Map<
@@ -188,5 +192,77 @@ export class CompetencesComponent implements OnInit {
     await this.formQuestionService.create(this.questionForm);
     this.questionForm.question_text = '';
     await this.reloadAll();
+  }
+
+  startQuestionEdit(question: FormQuestionDetailResponse): void {
+    this.editingQuestionId = question.id;
+    this.editingQuestionText = question.question_text;
+  }
+
+  cancelQuestionEdit(): void {
+    this.editingQuestionId = null;
+    this.editingQuestionText = '';
+  }
+
+  async saveQuestionEdit(question: FormQuestionDetailResponse): Promise<void> {
+    const questionText = this.editingQuestionText.trim();
+    if (!questionText) {
+      this.feedback.showWarning('Informe o enunciado da questão.');
+      return;
+    }
+
+    try {
+      const result = await this.formQuestionService.update(question.id, questionText);
+      this.cancelQuestionEdit();
+
+      if (result.created_new_version) {
+        this.formQuestions.update((items) =>
+          items.map((item) =>
+            item.id === question.id
+              ? {
+                  ...item,
+                  id: result.id,
+                  question_text: result.question_text,
+                  version_number: result.version_number
+                }
+              : item
+          )
+        );
+        try {
+          await this.loadQuestionsPage(this.questionsPage());
+        } catch {
+          this.feedback.showError(
+            'A nova versão foi criada, mas não foi possível atualizar a lista. Recarregue o banco de questões.'
+          );
+          return;
+        }
+        this.feedback.showSuccess(
+          'Uma nova versão da questão foi criada. Avaliações e respostas anteriores mantêm o texto original.'
+        );
+        return;
+      }
+
+      this.formQuestions.update((items) =>
+        items.map((item) =>
+          item.id === result.id
+            ? {
+                ...item,
+                question_text: result.question_text,
+                version_number: result.version_number
+              }
+            : item
+        )
+      );
+      this.feedback.showSuccess('Questão editada com sucesso.');
+    } catch (error: unknown) {
+      const apiMessage =
+        typeof error === 'object' &&
+        error !== null &&
+        'message' in error &&
+        typeof error.message === 'string'
+          ? ` ${error.message}`
+          : '';
+      this.feedback.showError(`Não foi possível editar a questão.${apiMessage}`);
+    }
   }
 }

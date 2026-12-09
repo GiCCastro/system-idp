@@ -15,6 +15,13 @@ class DevelopmentPlanCreate(BaseModel):
     action: str
     status: PlanStatusEnum = PlanStatusEnum.PENDING
     
+class DevelopmentPlanUpdate(BaseModel):
+    action: Optional[str] = None
+
+class DevelopmentPlanUpdateResponse(BaseModel):
+    message: str
+    development_plan: DevelopmentPlanResponse
+
 class DevelopmentPlanResponse(DevelopmentPlanCreate):
     id: int
     created_at: date
@@ -45,3 +52,7 @@ class DevelopmentPlanStatusUpdateResponse(BaseModel):
     message: str
     development_plan: DevelopmentPlanResponse
     development_status: str
+
+class DevelopmentPlanUpdateResponse(BaseModel):
+    message: str
+    action: Optional[str] = None
