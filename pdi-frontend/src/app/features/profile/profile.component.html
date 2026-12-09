@@ -6,7 +6,6 @@
       Informações cadastrais, lotação corporativa, liderança direta e requisitos do seu cargo atual.
     </p>
   </div>
-  <span class="badge badge-info">{{ authService.userRole() }}</span>
 </div>
 
 @if (userDetail(); as detail) {
@@ -150,8 +149,8 @@
                   <div class="level-indicator">
                     <span class="mono-num level-badge">Nível {{ pc.expected_level }} / 5</span>
                     <div class="level-bars">
-                      @for (step of [1, 2, 3, 4, 5]; track step) {
-                        <span class="level-bar" [class.filled]="step <= pc.expected_level"></span>
+                      @for (step of [1, 2, 3, 4, 5,]; track step) {
+                        <span class="level-bar" [class.filled]="pc.expected_level >= step"></span>
                       }
                     </div>
                   </div>

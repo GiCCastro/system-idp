@@ -12,6 +12,12 @@ from app.schemas.development.development import (
     DevelopmentDetailResponse,
     DevelopmentResponse,
 )
+from app.models.evaluation.evaluation import Evaluation
+from app.models.evaluation.evaluation_answer import EvaluationAnswer
+from app.models.evaluation.evaluation_question import EvaluationQuestion
+from app.models.development.development_plan import DevelopmentPlan, PlanStatusEnum
+from app.services.gap_service import calculate_calibrated_gaps
+from app.services.gemini_service import generate_pdi_suggestions_ai
 
 
 router = APIRouter(prefix="/development", tags=["development"])
@@ -109,20 +115,27 @@ def list_development_user(
     db: Session = Depends(get_db),
     user_logged: dict = Depends(security.get_logged_in_user)
 ):
-    roles_permitted = ["Recursos Humanos"]
     
-    if user_logged["role"] not in roles_permitted:
-        raise HTTPException(
-            status_code= status.HTTP_403_FORBIDDEN,
-            detail = "Acesso negado. Apenas membros do RH podem listar todas os desenvolvimentos"
-        )
-    
+
     existing_user = db.query(User).filter(User.id == user_id).first()
     
     if not existing_user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Usuário não encontrado."
+        )
+
+    is_owner = existing_user.id == user_logged["user_id"]
+    is_manager = (
+        user_logged["role"] == "Gestor"
+        and existing_user.manager_id == user_logged["user_id"]
+    )
+    is_hr = user_logged["role"] == "Recursos Humanos"
+
+    if not (is_owner or is_manager or is_hr):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Você não tem permissão para visualizar os desenvolvimentos deste usuário."
         )
 
     if user_logged.get("enterprise_id") and existing_user.enterprise_id != user_logged["enterprise_id"]:
@@ -136,16 +149,7 @@ def list_development_user(
     ).all()
     
     return records
-    
-    
 
-
-from app.models.evaluation.evaluation import Evaluation
-from app.models.evaluation.evaluation_answer import EvaluationAnswer
-from app.models.evaluation.evaluation_question import EvaluationQuestion
-from app.models.development.development_plan import DevelopmentPlan, PlanStatusEnum
-from app.services.gap_service import calculate_calibrated_gaps
-from app.services.gemini_service import generate_pdi_suggestions_ai
 
 @router.post(
     "/generate-from-evaluation/{evaluation_id}",

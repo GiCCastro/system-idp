@@ -80,7 +80,6 @@ O sistema implementa autenticação via **JWT (Bearer Token)**, controle de aces
 - **Validação & Serialização**: **Pydantic v2**
 - **Segurança & Autenticação**: JWT (`python-jose`) e hash de senhas com `bcrypt`
 - **Inteligência Artificial**: SDK oficial **Google GenAI** (`google-genai`) utilizando a família **Gemini Flash / Flash-Lite** com *Structured Outputs* (`application/json`)
-- **Notificações Assíncronas**: Envio de e-mails transacionais em segundo plano com `BackgroundTasks` e `smtplib`
 
 ### Frontend (`pdi-frontend`)
 - **Framework**: **Angular 19** (arquitetura modular com *Standalone Components*, templates HTML e estilos SCSS separados)
@@ -148,13 +147,6 @@ system-idp/
    ALGORITHM=HS256
    ACCESS_TOKEN_EXPIRE_MINUTES=60
    GEMINI_API_KEY=sua_chave_do_google_gemini
-
-   # Configurações opcionais de SMTP para disparo de e-mails do ciclo
-   MAIL_HOST=smtp.gmail.com
-   MAIL_PORT=587
-   MAIL_USERNAME=seu_email@dominio.com
-   MAIL_PASSWORD=sua_senha_de_app
-   MAIL_FROM=seu_email@dominio.com
    ```
 
 4. Inicie o servidor FastAPI:

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, status, Query
+from fastapi import APIRouter, HTTPException, Depends, status, Query
 from sqlalchemy import or_
 from app.utils.pagination import PaginatedResponse, paginate
 
@@ -16,7 +16,6 @@ from app.models.evaluation.form_question import FormQuestion
 from app.models.competence.position_competence import PositionCompetence
 from app.schemas.evaluation.evaluation import EvaluationCreate, EvaluationCreateResponse, EvaluationDetailResponse, EvaluationResponse
 from app.services.gemini_service import generate_form_questions_ai
-from app.services.email_service import send_evaluation_notification
     
 router = APIRouter(prefix="/evaluation", tags=["Evaluation"])
 
@@ -278,7 +277,6 @@ def list_evaluation_user(
 )
 def generate_questions_for_evaluation(
     evaluation_id: int,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user_logged: dict = Depends(security.get_logged_in_user)
 ):
@@ -433,36 +431,8 @@ def generate_questions_for_evaluation(
         
     db.commit()
 
-    # 7. Dispara e-mails para ambas as pontas
-    # E-mail para o Colaborador (Autoavaliação)
-    if user.email:
-        background_tasks.add_task(
-            send_evaluation_notification,
-            to_email=user.email,
-            recipient_name=user.name,
-            evaluation_type="SELF",
-            employee_name=user.name,
-            cycle=existing_evaluation.cycle,
-            evaluation_id=self_evaluation.id,
-            user_id=user.id
-        )
-
-    # E-mail para o Gestor
-    manager_user = db.query(User).filter(User.id == manager_evaluation.evaluator_id).first()
-    if manager_user and manager_user.email:
-        background_tasks.add_task(
-            send_evaluation_notification,
-            to_email=manager_user.email,
-            recipient_name=manager_user.name,
-            evaluation_type="MANAGER",
-            employee_name=user.name,
-            cycle=existing_evaluation.cycle,
-            evaluation_id=manager_evaluation.id,
-            user_id=user.id
-        )
-
     return {
-        "message": "Perguntas criadas pela IA com sucesso e notificações enviadas para colaborador e gestor!", 
+        "message": "Perguntas criadas pela IA com sucesso!",
         "total": len(questions),
         "linked_evaluations": {
             "self_evaluation_id": self_evaluation.id,

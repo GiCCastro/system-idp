@@ -52,12 +52,15 @@ def create_evaluation_question(
             detail="Acesso negado. Esta avaliação pertence a outra empresa."
         )
 
-    existing_question = db.query(FormQuestion).filter(FormQuestion.id == evaluation_question.question_id).first()
+    existing_question = db.query(FormQuestion).filter(
+        FormQuestion.id == evaluation_question.question_id,
+        FormQuestion.is_active.is_(True)
+    ).first()
     
     if not existing_question:
         raise HTTPException(
             status_code = status.HTTP_400_BAD_REQUEST,
-            detail = "A questão do formulário informada não existe no sistema."
+            detail = "A questão do formulário informada não existe ou está inativa."
         )
 
     # Busca ambas as avaliações (SELF e MANAGER) do mesmo colaborador e ciclo

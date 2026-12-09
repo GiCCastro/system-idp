@@ -24,6 +24,8 @@ def generate_form_questions_ai(
     - Escreva corretamente em português, sem erros gramaticais.
     - Escreva frases afirmativas, diretas e práticas focadas em comportamento ou aplicação técnica observável.
     - Exemplo de boa afirmativa: "Aplica de forma autônoma técnicas de otimização de desempenho e lazy loading no desenvolvimento de interfaces."
+    - Considere o nível esperado para cada competência ao elaborar as afirmativas.
+    - Considere a complexidade do cargo e o nível de senioridade ao elaborar as afirmativas (ex.: cargos Júnior, use termos 'Apoia', 'Participa', 'Executa sob orientação'; para Sênior, use 'Lidera', 'Define arquitetura', 'Mitiga incidentes críticos')
     
     Retorne ESTRITAMENTE o array JSON:
     [

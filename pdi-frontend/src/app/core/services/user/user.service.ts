@@ -1,5 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { UserDetailResponse } from '../../models/auth/user.model';
+import {
+  UserDetailResponse,
+  UserUpdate,
+  UserUpdateResponse
+} from '../../models/auth/user.model';
 import { PaginatedResponse } from '../../models/utils/pagination.model';
 import { ApiClientService } from '../api-client.service';
 
@@ -23,6 +27,10 @@ export class UserService {
     const user = await this.api.get<UserDetailResponse>(`/users/${userId}`, { silentError });
     this.cacheUsers([user]);
     return user;
+  }
+
+  update(userId: number, payload: UserUpdate): Promise<UserUpdateResponse> {
+    return this.api.patch<UserUpdateResponse>(`/users/update/${userId}`, payload);
   }
 
   getCachedDirectory(): UserDetailResponse[] {

@@ -4,6 +4,7 @@ import {
   DevelopmentPlanCreateResponse,
   DevelopmentPlanDetailResponse,
   DevelopmentPlanStatusUpdateResponse,
+  DevelopmentPlanUpdateResponse,
   ParsedAction702010,
   PlanStatus
 } from '../../models/development/development-plan.model';
@@ -29,6 +30,19 @@ export class DevelopmentPlanService {
       this.developmentService.cachePlans(plans[0].development.user_id, developmentId, plans);
     }
     return plans;
+  }
+
+  updateAction(planId: number, action: string): Promise<DevelopmentPlanUpdateResponse> {
+    const updatedAction = action.trim();
+    if (!updatedAction) {
+      return Promise.reject(new Error('A ação deve conter pelo menos um caractere.'));
+    }
+
+    return this.api.patch<DevelopmentPlanUpdateResponse>(
+      `/development_plan/update/${planId}`,
+      { action: updatedAction },
+      { notifySuccess: false, silentError: true }
+    );
   }
 
   async updateStatus(

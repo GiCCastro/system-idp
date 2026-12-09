@@ -15,7 +15,10 @@ import {
   EvaluationDetailResponse,
   EvaluationType
 } from '../../core/models/evaluation/evaluation.model';
-import { FormQuestionDetailResponse } from '../../core/models/evaluation/form-question.model';
+import {
+  FormQuestionDetailResponse,
+  FormQuestionUpdateResponse
+} from '../../core/models/evaluation/form-question.model';
 import { ApiClientService } from '../../core/services/api-client.service';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { CompetenceService } from '../../core/services/competence/competence.service';
@@ -80,13 +83,22 @@ export class EvaluationsComponent implements OnInit {
   readonly evaluationQuestions = signal<EvaluationQuestionDetailResponse[]>([]);
   readonly evaluationAnswers = signal<EvaluationAnswerDetailResponse[]>([]);
   readonly isCycleLocked = signal(false);
+  readonly evaluationQuestionEditId = signal<number | null>(null);
+  readonly versionIdsCreatedInEvaluations = signal<Record<number, number[]>>({});
+  evaluationQuestionEditText = '';
 
   answerDrafts: Record<number, EvaluationAnswerItem> = {};
   manualQuestionIdToLink = 0;
 
   readonly availableQuestionsToLink = computed(() => {
     const linkedIds = new Set(this.evaluationQuestions().map((eq) => eq.question.id));
-    return this.allFormQuestions().filter((fq) => !linkedIds.has(fq.id));
+    const evaluationId = this.selectedEvaluation()?.id;
+    const excludedIds = new Set(
+      evaluationId ? this.versionIdsCreatedInEvaluations()[evaluationId] ?? [] : []
+    );
+    return this.allFormQuestions().filter(
+      (fq) => !linkedIds.has(fq.id) && !excludedIds.has(fq.id)
+    );
   });
 
   async ngOnInit(): Promise<void> {
@@ -140,10 +152,10 @@ export class EvaluationsComponent implements OnInit {
     });
   }
 
-  onUserSelected(userId: number): void {
-    const found = this.knownUsers().find((u) => u.id === Number(userId));
-    this.createForm.evaluator_id = found?.manager?.id ?? 0;
-  }
+  // onUserSelected(userId: number): void {
+  //   const found = this.knownUsers().find((u) => u.id === Number(userId));
+  //   this.createForm.evaluator_id = found?.manager?.id ?? 0;
+  // }
 
   getEvaluatorOptions(): UserSimpleResponse[] {
     const selectedCollaborator = this.knownUsers().find(
@@ -152,7 +164,14 @@ export class EvaluationsComponent implements OnInit {
     return selectedCollaborator?.manager ? [selectedCollaborator.manager] : [];
   }
 
-  
+  getTargetPosition(): PositionResponse[] {
+    const selectedCollaborator = this.knownUsers().find(
+      (user) => user.id === Number(this.createForm.user_id)
+    );
+    return selectedCollaborator?.position ? [selectedCollaborator.position] : [];
+  }
+
+
 
   async loadAllHrEvaluations(targetPage = 1, autoSelectEvalId: number | null = null): Promise<void> {
     this.showingAllHr.set(true);
@@ -212,6 +231,7 @@ export class EvaluationsComponent implements OnInit {
     ev: EvaluationDetailResponse,
     mode: 'questionnaire' | 'answers'
   ): Promise<void> {
+    this.cancelEvaluationQuestionEdit();
     this.selectedEvaluation.set(ev);
     this.detailMode.set(mode);
     if (mode === 'questionnaire') {
@@ -277,6 +297,103 @@ export class EvaluationsComponent implements OnInit {
     } catch {
       this.evaluationQuestions.set([]);
     }
+  }
+
+  startEvaluationQuestionEdit(question: EvaluationQuestionDetailResponse): void {
+    if (!this.authService.isHr() || this.isCycleLocked()) return;
+    this.evaluationQuestionEditId.set(question.question.id);
+    this.evaluationQuestionEditText = question.question.question_text;
+  }
+
+  cancelEvaluationQuestionEdit(): void {
+    this.evaluationQuestionEditId.set(null);
+    this.evaluationQuestionEditText = '';
+  }
+
+  async saveEvaluationQuestionEdit(question: EvaluationQuestionDetailResponse): Promise<void> {
+    if (!this.authService.isHr() || this.isCycleLocked()) return;
+
+    const questionText = this.evaluationQuestionEditText.trim();
+    if (!questionText) {
+      this.feedback.showWarning('Informe o enunciado da questão.');
+      return;
+    }
+
+    let result: FormQuestionUpdateResponse;
+    try {
+      result = await this.formQuestionService.update(question.question.id, questionText);
+    } catch (error: unknown) {
+      const apiMessage =
+        typeof error === 'object' &&
+        error !== null &&
+        'message' in error &&
+        typeof error.message === 'string'
+          ? ` ${error.message}`
+          : '';
+      this.feedback.showError(`Não foi possível editar a questão.${apiMessage}`);
+      return;
+    }
+
+    this.cancelEvaluationQuestionEdit();
+
+    if (result.created_new_version) {
+      const evaluationId = this.selectedEvaluation()?.id;
+      if (evaluationId) {
+        this.versionIdsCreatedInEvaluations.update((versions) => ({
+          ...versions,
+          [evaluationId]: [...(versions[evaluationId] ?? []), result.id]
+        }));
+      }
+
+      try {
+        const questions = await this.formQuestionService.list(1, 100);
+        this.allFormQuestions.set(questions.items);
+      } catch (error: unknown) {
+        const apiMessage =
+          typeof error === 'object' &&
+          error !== null &&
+          'message' in error &&
+          typeof error.message === 'string'
+            ? ` ${error.message}`
+            : '';
+        this.feedback.showError(
+          `A nova versão foi criada e esta avaliação mantém a pergunta original, mas não foi possível atualizar o banco de questões.${apiMessage}`
+        );
+        return;
+      }
+
+      this.feedback.showSuccess(
+        'Uma nova versão foi criada para avaliações futuras. Esta avaliação mantém a pergunta original vinculada.'
+      );
+      return;
+    }
+
+    this.evaluationQuestions.update((questions) =>
+      questions.map((item) =>
+        item.question.id === result.id
+          ? {
+              ...item,
+              question: {
+                ...item.question,
+                question_text: result.question_text,
+                version_number: result.version_number
+              }
+            }
+          : item
+      )
+    );
+    this.allFormQuestions.update((questions) =>
+      questions.map((item) =>
+        item.id === result.id
+          ? {
+              ...item,
+              question_text: result.question_text,
+              version_number: result.version_number
+            }
+          : item
+      )
+    );
+    this.feedback.showSuccess('Questão editada com sucesso.');
   }
 
   async fetchAnswers(evaluationId: number): Promise<void> {

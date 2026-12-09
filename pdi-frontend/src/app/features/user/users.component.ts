@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { RoleResponse } from '../../core/models/auth/role.model';
-import { UserCreate, UserDetailResponse } from '../../core/models/auth/user.model';
+import { UserCreate, UserDetailResponse, UserUpdate } from '../../core/models/auth/user.model';
 import { PositionResponse } from '../../core/models/competence/position.model';
 import { ApiClientService } from '../../core/services/api-client.service';
 import { AuthService } from '../../core/services/auth/auth.service';
@@ -34,6 +34,15 @@ export class UsersComponent implements OnInit {
 
   readonly showRegisterModal = signal(false);
 
+  readonly editingUser = signal<UserDetailResponse | null>(null);
+  editForm: UserUpdate = {
+    name: '',
+    email: '',
+    role_id: null,
+    manager_id: null,
+    position_id: null
+  };
+
   lookupId: number | null = null;
   readonly lookedUpUser = signal<UserDetailResponse | null>(null);
 
@@ -51,9 +60,9 @@ export class UsersComponent implements OnInit {
 
   readonly availableRoles = computed<RoleResponse[]>(() => {
     const map = new Map<number, string>([
-      [1, 'Recursos Humanos'],
+      [1, 'Colaborador'],
       [2, 'Gestor'],
-      [3, 'Colaborador']
+      [3, 'Recursos Humanos'],
     ]);
     for (const u of this.users()) {
       if (u.role?.id && u.role?.name) {
@@ -66,6 +75,15 @@ export class UsersComponent implements OnInit {
   readonly managersList = computed(() =>
     this.users().filter((u) => u.role?.name === 'Gestor')
   );
+
+  readonly editManagerOptions = computed(() => {
+    const editingId = this.editingUser()?.id;
+    const map = new Map<number, UserDetailResponse>();
+    [...this.lookupUsers(), ...this.users()].forEach((u) => {
+      if (u.role?.name === 'Gestor' && u.id !== editingId) map.set(u.id, u);
+    });
+    return Array.from(map.values());
+  });
 
   readonly displayedUsers = computed(() => {
     if (this.authService.isHr()) return this.users();
@@ -131,6 +149,53 @@ export class UsersComponent implements OnInit {
 
   clearLookedUpUser(): void {
     this.lookedUpUser.set(null);
+  }
+
+  openEditModal(user: UserDetailResponse): void {
+    this.editForm = {
+      name: user.name,
+      email: user.email,
+      role_id: user.role?.id ?? null,
+      manager_id: user.manager?.id ?? null,
+      position_id: user.position?.id ?? null
+    };
+    this.editingUser.set(user);
+  }
+
+  closeEditModal(): void {
+    this.editingUser.set(null);
+  }
+
+  async saveUserEdit(): Promise<void> {
+    const target = this.editingUser();
+    if (!target) return;
+
+    if (!this.editForm.name?.trim() || !this.editForm.email?.trim()) {
+      this.feedback.showWarning('Nome e e-mail são obrigatórios.');
+      return;
+    }
+    if (!this.editForm.role_id || !this.editForm.position_id) {
+      this.feedback.showWarning('Selecione o perfil de acesso e o cargo.');
+      return;
+    }
+
+    const res = await this.userService.update(target.id, {
+      ...this.editForm,
+      name: this.editForm.name.trim(),
+      email: this.editForm.email.trim()
+    });
+    this.feedback.showSuccess(res.message);
+    this.closeEditModal();
+
+    const [lookupRes] = await Promise.all([
+      this.userService.list(1, 100),
+      this.loadUsersPage(this.page())
+    ]);
+    this.lookupUsers.set(lookupRes.items);
+
+    if (this.lookedUpUser()?.id === target.id) {
+      this.lookedUpUser.set(await this.userService.getById(target.id));
+    }
   }
 
   async registerUser(): Promise<void> {
